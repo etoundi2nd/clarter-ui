@@ -7,7 +7,7 @@ and an Activity panel with your pull requests, dev servers and plan limits.
 
 | Layout | |
 | --- | --- |
-| [Clarter UI](clarter-ui/) | spaces with their agents, PR states, and an Activity panel with PRs, servers and usage |
+| [Clarter UI](clarter-ui/) | spaces with their agents, PR states, an Activity panel with PRs, servers and usage, and a Branches panel |
 
 ## Install
 

@@ -80,7 +80,16 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
 - **AI review** opens a tab named `Review #N` in the repo's folder, runs the selected command in
   your interactive shell (aliases and functions work) and sends the review prompt as its first
   message.
-- `cmd-alt-b` toggles the Activity panel; Files and Changes share the same panel.
+- `cmd-alt-b` toggles the Activity panel; Files, Changes and Branches share the same panel.
+- **Branches panel** (the toolbar's last button): the focused pane's repo (else the space's) as a
+  tree of Worktrees (linked ones, not the main checkout), Branches (local, grouped into folders
+  by `/`, main/master/develop first, the current one ticked and bold, `N↓ N↑` or `gone` against
+  the upstream), Stashes and Submodules, with a Filter field and a refresh button. Reloads every
+  5 seconds while shown. Right-click: Show in Finder, Copy path, Pull (fast-forward only), Push
+  (always to a remote branch of the same name, setting it as upstream when it isn't), Delete
+  (`git worktree remove`, `git branch -d`, `git stash drop`; never forced; asks twice); options
+  an item can't take are disabled. Cmd-click and Shift-click pick several branches; right-clicking
+  one of them offers only "Delete N branches", skipping those checked out in a worktree.
 - Usage refreshes every 10 minutes; agent details every 10 seconds; PRs every 30 seconds.
 
 ## Built from
@@ -89,9 +98,9 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   `sidebar` column (blocks `brand`, `spaces`, `sidebar-footer`) and the `work` column (blocks
   `toolbar`, `work-body` row, `status`). `work-body` holds `main` (the tab, panes as cards with a
   `clarter-ui-pane` header) and the hidden `panel` column with a `panel-body` stack of `activity`,
-  the shipped `files` and the shipped `changes`.
+  the shipped `files`, the shipped `changes` and `branches`.
 - `mods/clarter-ui`: one mod; `props.role` picks brand, spaces, footer, toolbar, activity,
-  status, settings (the dialog), prlist (a session's PR dropdown) or empty (the "No sessions"
+  status, branches (`branches.js`, and branch-menu, its right-click popup), settings (the dialog), prlist (a session's PR dropdown) or empty (the "No sessions"
   tab, `empty.js`). `tokens.js` holds the colours; `github.js` the PR states, the PR row and AI review.
 - `mods/clarter-ui-pane`: the pane header.
 - Herdr functions: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`,

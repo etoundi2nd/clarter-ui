@@ -8,8 +8,9 @@ import { Activity } from "./activity.js";
 import { Settings } from "./settings.js";
 import { PrList } from "./prlist.js";
 import { Empty } from "./empty.js";
+import { Branches, BranchMenu } from "./branches.js";
 
-const ROLES = { brand: Brand, spaces: Spaces, footer: Footer, toolbar: Toolbar, status: StatusBar, activity: Activity, settings: Settings, prlist: PrList, empty: Empty };
+const ROLES = { brand: Brand, spaces: Spaces, footer: Footer, toolbar: Toolbar, status: StatusBar, activity: Activity, settings: Settings, prlist: PrList, empty: Empty, branches: Branches, "branch-menu": BranchMenu };
 
 export default class ClarterUi extends View {
     init(p, cx) {

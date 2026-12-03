@@ -1,4 +1,4 @@
-// The work area's chrome: the toolbar (tabs, +, Files, Changes, Activity) and the status bar.
+// The work area's chrome: the toolbar (tabs, +, Files, Changes, Activity, Branches) and the status bar.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, agents, run, openOverlay, layout, window, settings, nextCommand, checking, exec, appHome } from "herdr";
@@ -103,7 +103,8 @@ export class Toolbar {
                 .child(image(ICON("plus")).size(12).absolute().left(4).top(4)))
             .child(this.action("panel-files", "file", 13, 7, "Files", panelShown("files"), () => togglePanel("files"), "Files").ml(15))
             .child(this.action("panel-changes", "branch", 12, 8, "Changes", panelShown("changes"), () => togglePanel("changes"), "Changes").ml(21))
-            .child(this.action("panel-activity", "layers", 13, 6, "Activity", panelShown("activity"), () => togglePanel("activity"), "Activity (⌘⌥B)").ml(16));
+            .child(this.action("panel-activity", "layers", 13, 6, "Activity", panelShown("activity"), () => togglePanel("activity"), "Activity (⌘⌥B)").ml(16))
+            .child(this.action("panel-branches", "branches", 12, 7, "Branches", panelShown("branches"), () => togglePanel("branches"), "Branches").ml(16));
     }
 }
 

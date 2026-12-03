@@ -88,7 +88,8 @@
                   "children": [
                     { "id": "activity", "type": "block", "content": { "mod": "clarter-ui", "props": { "role": "activity" } } },
                     { "id": "files", "type": "block", "content": { "mod": "files" } },
-                    { "id": "changes", "type": "block", "content": { "mod": "changes" } }
+                    { "id": "changes", "type": "block", "content": { "mod": "changes" } },
+                    { "id": "branches", "type": "block", "content": { "mod": "clarter-ui", "props": { "role": "branches" } } }
                   ]
                 }
               ]
