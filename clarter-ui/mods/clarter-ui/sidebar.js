@@ -102,7 +102,8 @@ export class Spaces {
         cx.timer.every(10000, (cx) => { this.loadInfo(cx); this.arrange(cx); if (!Object.keys(this.repos).length) this.loadRepos(cx); });
         cx.timer.every(30000, (cx) => this.loadPrs(cx));
         cx.timer.every(60000, (cx) => this.loadRepos(cx));
-        cx.timer.every(5000, (cx) => this.loadRunning(cx));
+        // foreground.py is a Python start each time: every 15 s is plenty for a terminal's program name.
+        cx.timer.every(15000, (cx) => this.loadRunning(cx));
         cx.timer.every(1000, () => dropPlaceholders());
         this.loadRunning(cx);
         this.loadInfo(cx);

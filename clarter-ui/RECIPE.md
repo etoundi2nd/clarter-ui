@@ -90,7 +90,15 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   (`git worktree remove`, `git branch -d`, `git stash drop`; never forced; asks twice); options
   an item can't take are disabled. Cmd-click and Shift-click pick several branches; right-clicking
   one of them offers only "Delete N branches", skipping those checked out in a worktree.
-- Usage refreshes every 10 minutes; agent details every 10 seconds; PRs every 30 seconds.
+- **Reply actions** on Claude Code panes, from the right-click menu, the bar over selected text
+  and `cmd-alt` keys: Quote (`q`) pastes the selection as a quoted draft, Ask (`k`) asks a `/btw`
+  side question about it, Dictate (`d`) quotes it and starts voice input, Copy (`c`) copies the
+  reply, Fork (`f`) opens a new tab resuming a copy of the session up to that reply, Pin (`p`)
+  marks the reply as a chapter and Chapters (`m`) lists them to jump back, Read aloud (`r`) speaks
+  the selection or the reply (again stops it), and `s` opens the selection bar.
+- Usage refreshes every 10 minutes; agent details every 10 seconds; PRs every 30 seconds; a plain
+  terminal's program every 15 seconds; schedules every 5 minutes, on a space change, after Start or the
+  switch, and when a scheduled run starts or ends.
 
 ## Built from
 
@@ -134,6 +142,9 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   there. Tabs named `⏰ …` (scheduled runs) keep that name when moved.
 - The + menus use Over9k's launcher (`over9k-new-menu`) when it's installed, else Herdr's
   `new-menu`, which ignores the Spaces header's folder.
+- Read aloud runs `speak.py` with Aloud installed through pipx
+  (`~/Library/Application Support/pipx/venvs/aloud`); without it nothing is spoken. Fork resumes
+  a session of another Claude account through a `claude-as <account>` shell function.
 - `overflow_y_scrollbar` needs a definite height: the PR list gets one from the panel's measured
   size.
 - Without `herdr-task` on the PATH (or in `~/.local/bin`) the Schedules section stays hidden.

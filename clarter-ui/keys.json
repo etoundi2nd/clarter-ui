@@ -1,5 +1,14 @@
 {
   "layout:clarter-ui": {
-    "cmd-alt-b": "clarter-ui.toggle-activity"
+    "cmd-alt-b": "clarter-ui.toggle-activity",
+    "cmd-alt-q": "clarter-ui-pane.quote",
+    "cmd-alt-k": "clarter-ui-pane.ask",
+    "cmd-alt-d": "clarter-ui-pane.dictate",
+    "cmd-alt-c": "clarter-ui-pane.copy",
+    "cmd-alt-f": "clarter-ui-pane.fork",
+    "cmd-alt-p": "clarter-ui-pane.pin",
+    "cmd-alt-r": "clarter-ui-pane.read",
+    "cmd-alt-m": "clarter-ui-pane.chapters",
+    "cmd-alt-s": "clarter-ui-pane.bar"
   }
 }

@@ -6,7 +6,13 @@ import { spaces, agents, terminals, focused, run, exec, home, appHome, readTextF
 import { C, ICON, AUTO, stop, age } from "./tokens.js";
 import { prRow } from "./github.js";
 import { togglePanel } from "./workspace.js";
+import { projectOf, loadProjects, resolveServers, serverArgv, serverFolder, isServer } from "./servers.js";
 import { loadSchedules, scheduleRow, scheduleKey, startSchedule, switchSchedule } from "./schedules.js";
+
+// `herdr-task list` costs about half a second of CPU, so the schedules are read again only every
+// 5 minutes, when the shown space changes, after Start or the switch, and when a run starts or ends.
+const SCHEDULES_EVERY = 300000;
+const liveRuns = () => terminals().filter((k) => k.state === "live" && k.labels?.["herdr-task"]).map((k) => k.address).sort().join(" ");
 
 const python = (args) => exec("python3", args).catch(() => null);
 const json = (r) => { try { return r?.code === 0 ? JSON.parse(r.stdout || "null") : null; } catch { return null; } };
@@ -26,15 +32,20 @@ export class Activity {
     init(cx) {
         this.involved = null;
         this.servers = [];
+        this.projectsText = undefined;
+        this.projects = {};
         this.schedules = [];
+        this.schedulesAt = 0;
+        this.runs = liveRuns();
         this.starting = new Set();
         this.usage = [];
         try { this.seen = JSON.parse(localStorage.getItem("clarter-ui.seenReviews") ?? "{}"); } catch { this.seen = {}; }
         if (checking()) return;
         cx.timer.every(30000, (cx) => this.load(cx));
         cx.timer.every(600000, (cx) => this.refreshUsage(cx));
+        cx.timer.every(1000, (cx) => this.watchRuns(cx));
         this.refreshUsage(cx);
-        cx.timer.every(1000, (cx) => { if (spaces().find((s) => s.active)?.id !== this.loadedFor) this.load(cx); });
+        cx.timer.every(1000, (cx) => { if (spaces().find((s) => s.active)?.id !== this.loadedFor) this.load(cx); else this.watchProjects(cx); });
         this.load(cx);
     }
 
@@ -50,21 +61,34 @@ export class Activity {
                     // A PR seen for the first time is the baseline: only reviews after it count as new.
                     for (const pr of this.involved?.prs ?? []) if (!(pr.url in this.seen)) this.seen[pr.url] = pr.lastReviewAt ?? "";
                     localStorage.setItem("clarter-ui.seenReviews", JSON.stringify(this.seen));
-                    const root = this.involved?.url ? (json(await python(["-I", `${appHome()}/mods/clarter-ui/github.py`, "repo", space.folder])) ?? {})[space.folder]?.root : null;
-                    this.servers = await this.findServers(root ?? space.folder);
-                    this.root = root ?? space.folder;
-                    this.schedules = await loadSchedules([space.folder, root]);
-                } else { this.involved = null; this.servers = []; this.schedules = []; }
+                    this.project = await projectOf(space.folder);
+                    this.root = this.project.root;
+                    ({ text: this.projectsText, all: this.projects } = await loadProjects());
+                    this.servers = await resolveServers(this.project, this.projects);
+                    if (this.schedulesFor !== space.id || Date.now() - this.schedulesAt >= SCHEDULES_EVERY) {
+                        this.schedules = await loadSchedules([space.folder, this.root]);
+                        this.schedulesFor = space.id; this.schedulesAt = Date.now();
+                    }
+                } else { this.involved = null; this.project = null; this.servers = []; this.schedules = []; this.schedulesFor = null; }
                 cx.notify();
             } finally { this.busy = false; }
         });
     }
 
-    async findServers(root) {
-        let wanted = ["bin/dev", "bin/server", "bin/servers"];
-        try { wanted = JSON.parse(await readTextFile(`${appHome()}/mods/clarter-ui/servers.json`)).commands ?? wanted; } catch {}
-        const r = await exec("sh", ["-c", 'cd "$1" && shift && for f; do [ -x "$f" ] && printf "%s\\n" "$f"; done', "sh", root, ...wanted]).catch(() => null);
-        return (r?.stdout ?? "").split("\n").filter(Boolean);
+    // Layout settings writes projects.json: show its change within a second.
+    watchProjects(cx) {
+        if (this.watching || !this.project) return;
+        this.watching = true;
+        cx.spawn(async (cx) => {
+            try {
+                const { text, all } = await loadProjects();
+                if (text !== this.projectsText) {
+                    this.projectsText = text; this.projects = all;
+                    this.servers = await resolveServers(this.project, all);
+                    cx.notify();
+                }
+            } finally { this.watching = false; }
+        });
     }
 
     refreshUsage(cx) {
@@ -120,20 +144,24 @@ export class Activity {
         });
     }
 
-    serverRow(cmd, space) {
-        const running = terminals().find((k) => k.state === "live" && (k.argv ?? []).some((x) => x === cmd || x.endsWith(`/${cmd}`))
+    serverRow(srv, space) {
+        const id = `${srv.dir}:${srv.cmd}`;
+        const running = terminals().find((k) => k.state === "live" && isServer(k.argv, srv)
             && (k.labels?.["herdr.space"] ?? null) === space?.id);
-        return div().id(`server-${cmd}`).w_full().h(32).flex_none().relative()
-            .child(div().absolute().left(8).top(9).text_size(12).line_height("14px").text_color(C.textPrimary).child(cmd))
-            .child(h_flex().id(`server-btn-${cmd}`).absolute().right(8).top(5).h(22).pl(5).pr(7).items_center().rounded(4).cursor_pointer()
+        const name = srv.cmd.replace(/^\.\//, "");
+        return div().id(`server-${id}`).w_full().h(32).flex_none().relative()
+            .child(h_flex().absolute().left(8).right(78).top(9).gap(6).min_w(0)
+                .child(div().min_w(0).truncate().text_size(12).line_height("14px").text_color(C.textPrimary).child(name))
+                .when(Boolean(srv.dir), (el) => el.child(div().flex_none().text_size(10).line_height("14px").text_color(C.textMuted).child(srv.dir))))
+            .child(h_flex().id(`server-btn-${id}`).absolute().right(8).top(5).h(22).pl(5).pr(7).items_center().rounded(4).cursor_pointer()
                 .bg(C.bgServerControl).border(1).border_color(C.borderServerControl)
                 .hover((s) => s.border_color(C.textTertiary))
-                .tooltip(running ? `Stop ${cmd}` : `Start ${cmd} in a new tab`)
+                .tooltip(running ? `Stop ${name}` : `Start ${name}${srv.dir ? ` in ${srv.dir}` : ""} in a new tab`)
                 .on_mouse_down("left", stop)
                 .on_click((_e, cx) => {
                     cx.stop_propagation();
                     if (running) run("terminal.kill", { terminal: running.address });
-                    else run("tab.new", { space: space.id, folder: this.root, name: cmd, argv: [`./${cmd}`], focus: false });
+                    else run("tab.new", { space: space.id, folder: serverFolder(this.root, srv), name, argv: serverArgv(srv), focus: false });
                 })
                 .child(image(ICON(running ? "stop" : "play")).size(10).flex_none())
                 .child(div().ml(4).text_size(11).line_height("14px").text_color(C.textMuted).child(running ? "Stop" : "Start")));
@@ -159,7 +187,16 @@ export class Activity {
 
     reloadSchedules(cx) {
         const space = spaces().find((s) => s.active);
+        this.schedulesAt = Date.now();
         cx.spawn(async (cx) => { this.schedules = await loadSchedules([space?.folder, this.root]); cx.notify(); });
+    }
+
+    // A scheduled run started or ended: its row's last run and next time changed.
+    watchRuns(cx) {
+        const runs = liveRuns();
+        if (runs === this.runs) return;
+        this.runs = runs;
+        if (this.schedules.length) this.reloadSchedules(cx);
     }
 
     bar(used) {
@@ -220,9 +257,10 @@ export class Activity {
                 // A scroll area needs a definite height to scroll; max_h alone only clips. Rows are 40px.
                 .h(this.height > 0 ? Math.min(prs.length * 40, Math.max(40, this.height / 2 - 50)) : prs.length * 40)
                 .children(prs.map((pr) => this.prRow(pr)))));
-        if (this.servers.length) sections.push(v_flex().w_full().flex_none()
-            .child(this.heading("Servers", this.servers.length, sections.length > 0))
-            .children(this.servers.map((cmd) => this.serverRow(cmd, space))));
+        const servers = this.servers;
+        if (servers.length) sections.push(v_flex().w_full().flex_none()
+            .child(this.heading("Servers", servers.length, sections.length > 0))
+            .children(servers.map((srv) => this.serverRow(srv, space))));
         if (this.schedules.length) sections.push(v_flex().w_full().flex_none()
             .child(this.heading("Schedules", this.schedules.length, sections.length > 0))
             .children(this.schedules.map((row) => this.scheduleRow(row))));

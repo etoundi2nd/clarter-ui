@@ -21,7 +21,7 @@ herdr-app do layout.switch '{"name":"clarter-ui"}'
 ```
 
 Then merge `clarter-ui/keys.json` into `~/.config/herdr-app/keys.json` for `cmd-alt-b`
-(Activity panel). Needs `python3`, and `gh` signed in for the GitHub parts.
+(Activity panel) and the `cmd-alt` reply actions on Claude Code panes. Needs `python3`, and `gh` signed in for the GitHub parts.
 [Over9k](https://github.com/herunan/herdr-over9k)'s launcher is used for the + menus when
 installed. `clarter-ui/RECIPE.md` describes everything it does and assumes.
 

@@ -5,7 +5,7 @@ import { h_flex } from "gpui-base";
 import { C, ICON, stop, age, layoutSettings } from "./tokens.js";
 import { spaces, run, shared, openOverlay } from "herdr";
 
-export const openSettings = () => openOverlay({ mod: "clarter-ui", kind: "dialog", width: 460, height: 470, props: { role: "settings" } });
+export const openSettings = () => openOverlay({ mod: "clarter-ui", kind: "dialog", width: 460, height: 720, props: { role: "settings" } });
 const dot = () => h_flex().w(12).flex_none().justify_center().text_size(10).line_height("12px").text_color(C.textMuted).child("•");
 
 export const LIFECYCLE = {
