@@ -85,7 +85,13 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   tree of Worktrees (linked ones, not the main checkout), Branches (local, grouped into folders
   by `/`, main/master/develop first, the current one ticked and bold, `N↓ N↑` or `gone` against
   the upstream), Stashes and Submodules, with a Filter field and a refresh button. Reloads every
-  5 seconds while shown. Right-click: Show in Finder, Copy path, Pull (fast-forward only), Push
+  5 seconds while shown. Double-click a branch to `git switch` to it (one checked out in another
+  worktree only gets a toast). A tracking branch shows a GitHub icon that opens it on the remote; a
+  branch with pull requests shows the newest one's state and number (`+N` for older ones), a click
+  lists them all (`github.py branches`: one GraphQL query per 40 branches, cached 60 s; main, develop
+  and the other long-lived branches list only open ones). Right-click: Switch to, Rename… (inline,
+  Enter applies `git branch -m`, Escape cancels; the remote branch keeps its name), Open on remote,
+  Show in Finder, Copy path, Pull (fast-forward only), Push
   (always to a remote branch of the same name, setting it as upstream when it isn't), Delete
   (`git worktree remove`, `git branch -d`, `git stash drop`; never forced; asks twice); options
   an item can't take are disabled. Cmd-click and Shift-click pick several branches; right-clicking

@@ -2,11 +2,13 @@
 // worktrees, local branches grouped by their slash folders, stashes and submodules.
 // Its right-click menu is an overlay copy of this mod; Herdr cancels an overlay's tasks right
 // after it closes, so the menu hands the chosen action to the panel through shared REQUEST.
-import { div, svg } from "gpui-kit";
+// Double-click switches to a branch; a row shows its pull requests (github.py) and its remote.
+import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { spaces, panes, focused, exec, openOverlay, closeOverlay, props, shared, setShared, notify, checking, window } from "herdr";
-import { C, ICON, AUTO } from "./tokens.js";
+import { spaces, panes, focused, exec, openOverlay, closeOverlay, props, shared, setShared, notify, checking, window, appHome } from "herdr";
+import { C, ICON, AUTO, stop } from "./tokens.js";
 import { togglePanel, panelShown } from "./workspace.js";
+import { LIFECYCLE } from "./github.js";
 
 const REQUEST = "clarter-ui.branches.request";
 const PINNED = ["main", "master", "develop", "development", "trunk"];
@@ -16,6 +18,14 @@ const git = (args, cwd, on, timeout) =>
     exec("git", ["--no-optional-locks", "-c", "color.ui=false", ...args], { cwd, on, timeout })
         .catch((e) => ({ code: -1, stdout: "", stderr: String(e) }));
 const base = (p) => p.replace(/\/+$/, "").split("/").pop();
+const json = (r) => { try { return r?.code === 0 ? JSON.parse(r.stdout || "null") : null; } catch { return null; } };
+
+// git@host:owner/repo.git, ssh://git@host/owner/repo, https://host/owner/repo.git → https://host/owner/repo
+function webUrl(url) {
+    const m = /^(?:[\w.-]+@([^:/]+):|(?:ssh|https?|git):\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/)(.+?)(?:\.git)?\/?$/.exec(url ?? "");
+    return m ? `https://${m[1] ?? m[2]}/${m[3]}` : null;
+}
+const slugOf = (web) => /^https:\/\/github\.com\/([^/]+\/[^/]+)$/.exec(web ?? "")?.[1] ?? null;
 
 function location() {
     const space = spaces().find((s) => s.active), f = focused();
@@ -28,16 +38,27 @@ async function readRepo({ cwd, on }) {
     const top = await git(["rev-parse", "--show-toplevel"], cwd, on);
     if (top.code !== 0) return { error: "Not a git repository" };
     const root = top.stdout.trim();
-    const [wt, refs, st, sm] = await Promise.all([
+    const [wt, refs, st, sm, rem] = await Promise.all([
         git(["worktree", "list", "--porcelain"], root, on),
         git(["for-each-ref", "--format=%(refname:lstrip=2)%00%(upstream:lstrip=2)%00%(upstream:track,nobracket)%00%(HEAD)%00%(worktreepath)%00%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads"], root, on),
         git(["stash", "list", "--format=%gd%x00%H%x00%gs"], root, on),
         git(["submodule", "status"], root, on),
+        git(["remote", "-v"], root, on),
     ]);
+    const remotes = {};
+    for (const line of rem.stdout.split("\n")) {
+        const [name, url] = line.split(/\s+/);
+        if (name && !remotes[name]) remotes[name] = webUrl(url);
+    }
 
     const branches = refs.stdout.split("\n").filter(Boolean).map((line) => {
         const [name, upstream, track, head, path, remote, remoteRef] = line.split("\0");
+        const web = remote && remote !== "." && track !== "gone" ? remotes[remote] : null;
+        const remoteBranch = remoteRef?.replace(/^refs\/heads\//, "") || null;
         return {
+            remoteUrl: web && remoteBranch ? `${web}/tree/${remoteBranch.split("/").map(encodeURIComponent).join("/")}` : null,
+            // GitHub knows a pull request by the branch's name on origin.
+            prHead: remote === "origin" && remoteBranch ? remoteBranch : name,
             kind: "branch", key: `b:${name}`, name, label: base(name), path: path || null,
             upstream: upstream || null, remote: remote || null, remoteRef: remoteRef || null, gone: track === "gone",
             ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0), behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
@@ -76,7 +97,7 @@ async function readRepo({ cwd, on }) {
         return m && { kind: "submodule", key: `m:${m[1]}`, label: m[1], path: `${root}/${m[1]}` };
     }).filter(Boolean);
 
-    return { root, on, worktrees: linked, branches, stashes, submodules };
+    return { root, on, slug: slugOf(remotes.origin), worktrees: linked, branches, stashes, submodules };
 }
 
 // What the right-click menu offers for an item, and whether each is possible.
@@ -86,7 +107,10 @@ export function branchActions(item, repo) {
     const pushedAs = tracking && item.remote !== "." && item.remoteRef === `refs/heads/${item.name}`;
     const deletable = item.kind === "stash" || (item.kind === "worktree" && !item.current) || (item.kind === "branch" && !item.path);
     return [
-        { id: "reveal", label: "Show in Finder", icon: "menu-finder", enabled: Boolean(item.path) && !repo.on },
+        { id: "switch", label: "Switch to", icon: "menu-switch", enabled: item.kind === "branch" && !item.current && !item.path },
+        { id: "rename", label: "Rename…", icon: "menu-rename", enabled: Boolean(ref) },
+        { id: "remote", label: "Open on remote", icon: "menu-external", enabled: Boolean(item.remoteUrl) },
+        { id: "reveal", label: "Show in Finder", icon: "menu-finder", enabled: Boolean(item.path) && !repo.on, rule: true },
         { id: "copy", label: "Copy path", icon: "menu-copy", enabled: Boolean(item.path) },
         { id: "pull", label: "Pull", icon: "menu-pull", enabled: Boolean(tracking), rule: true },
         { id: "push", label: "Push", icon: "menu-push", enabled: Boolean(ref) && !(pushedAs && item.ahead === 0) },
@@ -118,6 +142,11 @@ export class Branches {
         try { this.open = JSON.parse(localStorage.getItem("clarter-ui.branchesOpen") ?? "{}"); } catch { this.open = {}; }
         this.input = InputState.new({ placeholder: "Filter" });
         this.input.on("change", (_e, cx) => { this.filter = this.input.value().trim().toLowerCase(); cx.notify(); });
+        this.prs = {};
+        this.renaming = null;
+        this.renameInput = InputState.new({ placeholder: "Branch name" });
+        this.renameInput.on("submit", (_e, cx) => this.finishRename(true, cx));
+        this.renameInput.on("blur", (_e, cx) => this.finishRename(false, cx));
         if (checking()) return;
         cx.timer.every(1000, (cx) => {
             const key = JSON.stringify(location());
@@ -141,12 +170,60 @@ export class Branches {
             try { this.repo = await readRepo(loc); }
             catch (e) { this.repo = { error: String(e) }; }
             finally { this.loading = false; this.loadedAt = Date.now(); cx.notify(); }
+            this.loadPrs(cx);
         });
     }
 
-    perform({ action, item, items, repo }, cx) {
+    // github.py caches for a minute, so asking on every load costs nothing.
+    loadPrs(cx) {
+        const r = this.repo;
+        if (!r?.slug || r.on || this.loadingPrs) return;
+        const heads = [...new Set(r.branches.map((b) => b.prHead))];
+        if (!heads.length) return;
+        this.loadingPrs = true;
+        cx.spawn(async (cx) => {
+            const got = json(await exec("python3", ["-I", `${appHome()}/mods/clarter-ui/github.py`, "branches", r.slug, ...heads], { timeout: 60000 }).catch(() => null));
+            this.loadingPrs = false;
+            if (got && this.repo?.slug === r.slug) { this.prs = got; cx.notify(); }
+        });
+    }
+
+    // A long-lived branch is the head of every release PR ever opened: only its open ones count.
+    prsOf(b) {
+        const all = this.prs[b.prHead] ?? [];
+        return PINNED.includes(b.name) ? all.filter((p) => ["open", "draft", "queued"].includes(p.lifecycle)) : all;
+    }
+
+    switchTo(b, cx) {
+        if (b.kind !== "branch" || b.current) return;
+        if (b.path) { notify({ title: `${b.name} is checked out in another worktree`, body: b.path, level: "info", timeout: 5000 }); return; }
+        this.perform({ action: "switch", item: b, repo: { root: this.repo.root, on: this.repo.on } }, cx);
+    }
+
+    startRename(item, cx) {
+        this.renaming = item;
+        this.renameInput.set_value(item.name);
+        this.renameInput.set_selected_range({ start: 0, end: item.name.length });
+        cx.notify();
+        // The input is drawn by the next render; it can only take the keyboard after that.
+        cx.timer.after(30, () => this.renameInput.focus());
+    }
+
+    finishRename(apply, cx) {
+        const item = this.renaming;
+        if (!item) return;
+        this.renaming = null;
+        const name = this.renameInput.value().trim();
+        cx.notify();
+        if (!apply || !name || name === item.name) return;
+        this.perform({ action: "rename", item, to: name, repo: { root: this.repo.root, on: this.repo.on } }, cx);
+    }
+
+    perform({ action, item, items, repo, to }, cx) {
         const { root, on } = repo;
         if (action === "delete-branches") return this.deleteBranches(items, repo, cx);
+        if (action === "rename" && !to) return this.startRename(item, cx);
+        if (action === "remote") { exec("open", [item.remoteUrl]).catch(() => {}); return; }
         if (action === "reveal") { exec("open", ["-R", item.path]).catch(() => {}); return; }
         if (action === "copy") {
             exec("sh", ["-c", 'printf %s "$1" | pbcopy', "copy", item.path])
@@ -159,7 +236,15 @@ export class Branches {
         cx.spawn(async (cx) => {
             const label = item.name ?? item.label;
             let r, done;
-            if (action === "pull") {
+            if (action === "switch") {
+                // In the worktree this panel shows; one checked out elsewhere is refused by git itself.
+                r = await git(["switch", item.name], root, on, 60000);
+                done = `Switched to ${item.name}`;
+            } else if (action === "rename") {
+                r = await git(["branch", "-m", item.name, to], root, on);
+                done = `Renamed ${item.name} to ${to}`;
+                if (r.code === 0 && item.upstream) done += " (the remote branch keeps its name)";
+            } else if (action === "pull") {
                 r = item.path
                     ? await git(["pull", "--ff-only"], item.path, on, 120000)
                     : await git(["fetch", item.remote, `${item.remoteRef}:refs/heads/${item.name}`], root, on, 120000);
@@ -254,22 +339,31 @@ export class Branches {
             return;
         }
         this.picked = new Set(item.kind === "branch" ? [item.key] : []);
-        openOverlay({ mod: "clarter-ui", kind: "popup", width: 200, height: 184, props: { role: "branch-menu", item, repo } });
+        openOverlay({ mod: "clarter-ui", kind: "popup", width: 200, height: 286, props: { role: "branch-menu", item, repo } });
     }
 
-    row({ key, depth, chevron, icon, iconColor, label, strong, end, tip, onClick, item }) {
+    row({ key, depth, chevron, icon, iconColor, label, strong, end, tip, onClick, onDouble, item, extra }) {
         const selected = this.selected === key || this.picked.has(key), busy = item && this.busy.has(item.key);
         return h_flex().id(`br-${key}`).h(24).flex_none().pl(4 + depth * 14).pr(8).gap(6).items_center().rounded(6).cursor_pointer()
             .bg(selected ? C.bgRowSelected : "#00000000")
             .when(!selected, (el) => el.hover((s) => s.bg(C.bgRowHover)))
             .when(Boolean(tip), (el) => el.tooltip(tip))
             .when(busy, (el) => el.opacity(0.5))
-            .on_click((e, cx) => { this.pick(key, item, e); onClick?.(cx); cx.notify(); })
+            .on_click((e, cx) => {
+                if (e.click_count === 2 && onDouble) { onDouble(cx); return; }
+                this.pick(key, item, e); onClick?.(cx); cx.notify();
+            })
             .when(Boolean(item), (el) => el.on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); if (!this.picked.has(key)) this.selected = this.anchor = key; this.menu(item); cx.notify(); }))
             .child(div().w(12).flex_none().when(chevron !== undefined, (el) => el.child(svg(ICON(chevron ? "tree-chevron-down" : "tree-chevron-right")).size(12).text_color(C.textTertiary))))
             .when(Boolean(icon), (el) => el.child(svg(ICON(icon)).size(14).flex_none().text_color(iconColor ?? C.textTertiary)))
-            .child(div().flex_1().min_w(0).truncate().text_size(12.5).line_height(AUTO(12.5))
-                .font_weight(strong ? 600 : 400).text_color(strong ? C.textPrimary : C.textSecondary).child(label))
+            .child(this.renaming?.key === item?.key && item
+                ? div().flex_1().min_w(0).h(20).px(4).rounded(4).border_1().border_color(C.borderTabActive)
+                    .on_mouse_down("left", stop)
+                    .on_key_down((e, cx) => { if (e.keystroke === "escape") { cx.stop_propagation(); this.finishRename(false, cx); } })
+                    .child(Input.new(this.renameInput).size_full().text_size(12.5).text_color(C.textPrimary))
+                : div().flex_1().min_w(0).truncate().text_size(12.5).line_height(AUTO(12.5))
+                    .font_weight(strong ? 600 : 400).text_color(strong ? C.textPrimary : C.textSecondary).child(label))
+            .children(extra ?? [])
             .when(Boolean(end), (el) => el.child(div().flex_none().text_size(11).text_color(C.textTertiary).child(busy ? "…" : end)));
     }
 
@@ -286,9 +380,41 @@ export class Branches {
         this.order.push(b.key);
         return this.row({
             key: b.key, depth, icon: b.current ? "tree-check" : "tree-branch", iconColor: b.current ? C.textPrimary : null,
-            label: b.label, strong: b.current, end: this.track(b), item: b,
-            tip: [b.name, b.upstream && `→ ${b.upstream}`, b.path && `checked out in ${b.path}`].filter(Boolean).join("\n"),
+            label: b.label, strong: b.current, end: this.track(b), item: b, onDouble: (cx) => this.switchTo(b, cx),
+            extra: [this.prChip(b), this.remoteChip(b)].filter(Boolean),
+            tip: [b.name, b.upstream && `→ ${b.upstream}`, b.path && `checked out in ${b.path}`, !b.current && !b.path && "Double-click to switch"].filter(Boolean).join("\n"),
         });
+    }
+
+    // The newest PR's state and number (+N for older ones); a click lists them all.
+    prChip(b) {
+        const prs = this.prsOf(b);
+        if (!prs.length) return null;
+        const life = LIFECYCLE[prs[0].lifecycle] ?? LIFECYCLE.open;
+        return h_flex().id(`br-pr-${b.key}`).h(16).flex_none().px(3).gap(2).items_center().rounded(4).cursor_pointer()
+            .hover((s) => s.bg(C.bgRowSelected))
+            .tooltip(prs.map((p) => `#${p.number} ${p.title} (${p.lifecycle})`).join("\n"))
+            .on_mouse_down("left", (e, cx) => {
+                cx.stop_propagation();
+                openOverlay({
+                    mod: "clarter-ui", kind: "popup", at: e.position, width: 340, height: Math.min(30 + prs.length * 40 + 8, 440),
+                    props: { role: "prlist", prs, folder: b.path ?? this.repo.root, title: `Pull requests of ${b.label}` },
+                });
+            })
+            .child(image(ICON(life.icon)).size(10).flex_none())
+            .child(div().text_size(10).line_height("12px").text_color(life.color).child(String(prs[0].number)))
+            .when(prs.length > 1, (el) => el.child(div().text_size(10).line_height("12px").text_color(C.textMuted).child(`+${prs.length - 1}`)))
+            .child(image(ICON("chevron-down")).size(8).flex_none());
+    }
+
+    remoteChip(b) {
+        if (!b.remoteUrl) return null;
+        return div().id(`br-remote-${b.key}`).size(16).flex_none().rounded(4).cursor_pointer().relative()
+            .hover((s) => s.bg(C.bgRowSelected))
+            .tooltip(`Open ${b.upstream} on the remote`)
+            .on_mouse_down("left", stop)
+            .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [b.remoteUrl]).catch(() => {}); })
+            .child(svg(ICON(/github\.com/.test(b.remoteUrl) ? "github" : "menu-external")).size(10).absolute().left(3).top(3).text_color(C.textTertiary));
     }
 
     // Folders first, then branches; at the top, the long-lived branches come before both.

@@ -4,6 +4,7 @@
 #   github.py repo <folder>            the folder's GitHub URL, commits behind upstream
 #   github.py involved <folder>        open PRs in that repo that involve the user
 #   github.py pull <folder>            git pull --ff-only there, then forget its cached state
+#   github.py branches <owner/repo> <branch> ...   the PRs whose head is each branch, newest first
 # Prints JSON. gh is asked at most every TTL seconds per question (cache in
 # ~/.cache/clarter-ui), so the mods can poll freely.
 import concurrent.futures, hashlib, json, os, re, subprocess, sys, time
@@ -132,6 +133,49 @@ def involved(folder):
     return {"repo": slug.split("/")[-1], "url": info.get("url"), "prs": cached("involved.v2:" + slug, OPEN_TTL, compute) or []}
 
 
+BRANCH_PR = "number url title state isDraft updatedAt reviewDecision mergeable author { login } comments { totalCount } " \
+    "autoMergeRequest { enabledAt } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
+ROLLUP = {"SUCCESS": "pass", "FAILURE": "fail", "ERROR": "fail", "PENDING": "pending", "EXPECTED": "pending"}
+DECISION = {"APPROVED": "approved", "CHANGES_REQUESTED": "changes-requested", "REVIEW_REQUIRED": "review-pending"}
+
+
+def branch_pr(d):
+    state = d["state"]
+    commits = (d.get("commits") or {}).get("nodes") or []
+    rollup = ((commits[0].get("commit") or {}).get("statusCheckRollup") or {}) if commits else {}
+    return {
+        "number": d["number"], "url": d["url"], "title": d["title"],
+        "lifecycle": "merged" if state == "MERGED" else "closed" if state == "CLOSED" else "draft" if d.get("isDraft")
+        else "queued" if d.get("autoMergeRequest") else "open",
+        "author": author_of(d.get("author")), "review": DECISION.get(d.get("reviewDecision")),
+        "ci": ROLLUP.get(rollup.get("state")), "conflict": d.get("mergeable") == "CONFLICTING",
+        "comments": (d.get("comments") or {}).get("totalCount", 0), "approvals": 0, "reviewers": 0,
+        "updatedAt": d.get("updatedAt"),
+    }
+
+
+# One GraphQL request per 40 branches, each branch an alias, instead of one `gh pr list` per branch.
+def branches(slug, names):
+    owner, name = slug.split("/", 1)
+    def compute():
+        result = {}
+        for i in range(0, len(names), 40):
+            chunk = names[i:i + 40]
+            fields = " ".join(f"b{j}: pullRequests(headRefName: {json.dumps(n)}, first: 10, orderBy: {{field: CREATED_AT, direction: DESC}}) {{ nodes {{ {BRANCH_PR} }} }}"
+                              for j, n in enumerate(chunk))
+            query = f"query {{ repository(owner: {json.dumps(owner)}, name: {json.dumps(name)}) {{ {fields} }} }}"
+            out = sh(["gh", "api", "graphql", "-f", f"query={query}"], timeout=30)
+            if not out:
+                return None
+            repo_data = (json.loads(out).get("data") or {}).get("repository") or {}
+            for j, n in enumerate(chunk):
+                prs = [branch_pr(d) for d in (repo_data.get(f"b{j}") or {}).get("nodes") or []]
+                if prs:
+                    result[n] = prs
+        return result
+    return cached("branches.v1:" + slug + ":" + "\0".join(sorted(names)), OPEN_TTL, compute) or {}
+
+
 def pull(folder):
     top = (sh(["git", "rev-parse", "--show-toplevel"], cwd=folder) or "").strip()
     try:
@@ -157,6 +201,8 @@ def main():
             result = dict(zip(args, pool.map(pr, args)))
     elif mode == "pull":
         result = pull(args[0])
+    elif mode == "branches":
+        result = branches(args[0], args[1:])
     elif mode == "repo":
         result = {f: repo(f) for f in args}
     else:
