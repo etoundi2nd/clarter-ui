@@ -3,9 +3,9 @@
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { C, ICON, stop, age, layoutSettings } from "./tokens.js";
-import { spaces, run, shared, openOverlay } from "herdr";
+import { spaces, run, shared, setShared, openOverlay } from "herdr";
 
-export const openSettings = () => openOverlay({ mod: "clarter-ui", kind: "dialog", width: 460, height: 720, props: { role: "settings" } });
+export const openSettings = () => openOverlay({ mod: "clarter-ui", kind: "dialog", width: 460, height: 860, props: { role: "settings" } });
 const dot = () => h_flex().w(12).flex_none().justify_center().text_size(10).line_height("12px").text_color(C.textMuted).child("•");
 
 export const LIFECYCLE = {
@@ -22,6 +22,7 @@ export const REVIEW = {
     commented: { icon: "gh-comment", label: "Commented" },
     "review-pending": { icon: "gh-dot-fill", label: "Review pending" },
     dismissed: { icon: "gh-x", label: "Dismissed" },
+    ready: { icon: "gh-merge-ready", label: "Ready to merge", color: C.fgOpen },
 };
 
 export const CI = {
@@ -62,23 +63,38 @@ export function prStatusChip(id, pr, open) {
         .accessibility_label(tooltip(pr));
 }
 
-// "AI review": a new tab in folder running the AI command chosen in Layout settings, the review
-// prompt as its first message.
-export function aiReview(pr, folder) {
+// Read by the Toolbar, which outlives the menu popup: a draft is pasted only once the new agent is up.
+export const PR_REQUEST = "clarter-ui.pr.request";
+
+export const PR_ACTIONS = [
+    { id: "review", icon: "sparkle", label: "AI review", prompt: "reviewPrompt", tab: "Review" },
+    { id: "address", icon: "comment", label: "Address review", prompt: "addressPrompt", tab: "Address" },
+    { id: "open", icon: "terminal", label: "Open in Claude", prompt: "openPrompt", tab: "PR", draft: true },
+];
+
+export const fillPrompt = (template, pr) => template.replaceAll("{url}", pr.url).replaceAll("{number}", String(pr.number)).replaceAll("{title}", pr.title);
+
+// A new tab in folder running the AI command chosen in Layout settings: the action's prompt is its
+// first message, or for a draft action typed into it without Enter.
+export function startAi(action, pr, folder) {
     const s = layoutSettings(shared);
     if (!s.aiCommand) return openSettings();
     const space = spaces().find((x) => x.active);
-    const task = s.reviewPrompt.replaceAll("{url}", pr.url).replaceAll("{number}", String(pr.number)).replaceAll("{title}", pr.title);
-    run("tab.new", { space: space?.id, folder, name: `Review #${pr.number}`, argv: s.aiCommand.trim().split(/\s+/), task, focus: true });
+    const text = fillPrompt(s[action.prompt] ?? "", pr);
+    const tab = { space: space?.id, folder, name: `${action.tab} #${pr.number}`, argv: s.aiCommand.trim().split(/\s+/), focus: true };
+    if (action.draft) setShared(PR_REQUEST, { tab, text, at: Date.now() });
+    else run("tab.new", { ...tab, task: text });
 }
 
-function reviewTip() {
+function actionsTip() {
     const cmd = layoutSettings(shared).aiCommand;
-    return cmd ? `Review this pull request in a new tab with ${cmd}` : "Choose an AI command in Layout settings";
+    return cmd ? `Review, address the review or open this pull request with ${cmd}` : "Choose an AI command in Layout settings";
 }
+
+const openActions = (pr, folder) => openOverlay({ mod: "clarter-ui", kind: "popup", width: 200, height: PR_ACTIONS.length * 31 + 10, props: { role: "pr-actions", pr, folder } });
 
 // A 40px pull request row (the Activity panel's list, the session PR menu): lifecycle icon,
-// title, CI, then number, comments, review, approvals, AI review on hover, and age.
+// title, CI, then number, comments, review, approvals, the AI menu on hover, and age.
 export function prRow(pr, { hovered, onHover, onClick, fresh, folder }) {
     const life = LIFECYCLE[pr.lifecycle] ?? LIFECYCLE.open;
     const ci = pr.ci && CI[pr.ci];
@@ -102,19 +118,21 @@ export function prRow(pr, { hovered, onHover, onClick, fresh, folder }) {
             .child(image(ICON("comment")).size(10).flex_none()).child(small(String(pr.comments)))
             .when(Boolean(review), (el) => el
                 .child(dot())
-                .child(image(ICON(review.icon)).size(10).flex_none()).child(small(review.label)))
+                .child(image(ICON(review.icon)).size(10).flex_none())
+                .child(div().flex_none().text_size(10).line_height("12px").text_color(review.color ?? C.textMuted).child(review.label)))
             .when(pr.reviewers > 0, (el) => el
                 .child(dot())
                 .child(small(`${pr.approvals}/${pr.reviewers}`)))
             .when(Boolean(hovered), (el) => el
                 .child(dot())
-                .child(h_flex().id(`ai-review-${pr.number}`).flex_none().h(14).px(3).rounded(3).items_center().cursor_pointer()
+                .child(h_flex().id(`ai-actions-${pr.number}`).flex_none().h(14).px(3).rounded(3).items_center().cursor_pointer()
                     .hover((s) => s.bg(C.bgRowSelected))
-                    .tooltip(reviewTip())
+                    .tooltip(actionsTip())
                     .on_mouse_down("left", stop)
-                    .on_click((_e, cx) => { cx.stop_propagation(); aiReview(pr, folder); })
+                    .on_click((_e, cx) => { cx.stop_propagation(); openActions(pr, folder); })
                     .child(image(ICON("sparkle")).size(10).flex_none())
-                    .child(div().ml(3).text_size(10).line_height("12px").text_color(C.textPrimary).child("AI review"))))
+                    .child(div().ml(3).text_size(10).line_height("12px").text_color(C.textPrimary).child("AI"))
+                    .child(image(ICON("chevron-down")).size(8).ml(2).flex_none())))
             .child(div().flex_1())
             .child(small(age(pr.updatedAt))));
 }

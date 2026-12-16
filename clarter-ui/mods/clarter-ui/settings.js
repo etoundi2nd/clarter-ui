@@ -1,5 +1,5 @@
 // The layout's settings dialog (props.role "settings", opened from the sidebar footer): the
-// commands that start an AI tool, which one "AI review" runs, the prompt it sends, and the
+// commands that start an AI tool, which one the pull request AI menu runs, the prompts it sends, and the
 // servers of the shown space's project: auto-discovered at the repo's top and/or a list of folders,
 // each with a command or searched for bin/dev and friends (servers.js, stored in projects.json).
 import { div, image } from "gpui-kit";
@@ -16,6 +16,10 @@ export class Settings {
         this.add.on("submit", (_e, cx) => this.addCommand(cx));
         this.prompt = InputState.new({ value: layoutSettings(shared).reviewPrompt });
         this.prompt.on("change", () => save({ reviewPrompt: this.prompt.value() }));
+        this.addressPrompt = InputState.new({ value: layoutSettings(shared).addressPrompt });
+        this.addressPrompt.on("change", () => save({ addressPrompt: this.addressPrompt.value() }));
+        this.openPrompt = InputState.new({ value: layoutSettings(shared).openPrompt });
+        this.openPrompt.on("change", () => save({ openPrompt: this.openPrompt.value() }));
         this.handle = cx.focus_handle();
         this.srvCmd = InputState.new({ value: "", placeholder: "Command (optional), e.g. pnpm dev" });
         this.srvDir = InputState.new({ value: "", placeholder: "Folder, e.g. backend" });
@@ -158,7 +162,7 @@ export class Settings {
                 .child(div().flex_1().text_size(15).font_weight(600).child("Layout settings"))
                 .child(div().text_size(11).text_color(C.textTertiary).child("Esc")))
             .child(label("AI commands"))
-            .child(hint("Commands that start an AI tool in a new terminal, such as shell aliases that sign in to a particular account. The selected one runs for AI review."))
+            .child(hint("Commands that start an AI tool in a new terminal, such as shell aliases that sign in to a particular account. The selected one runs for the pull request AI menu."))
             .child(v_flex().w_full().gap(2).children(s.aiCommands.map((c) => this.commandRow(c, s))))
             .child(h_flex().w_full().mt(6).gap(8)
                 .child(div().flex_1().min_w(0).child(field(this.add)))
@@ -166,9 +170,12 @@ export class Settings {
                     .bg(C.bgServerControl).border(1).border_color(C.borderServerControl).hover((st) => st.border_color(C.textTertiary))
                     .on_click((_e, cx) => this.addCommand(cx))
                     .child(div().text_size(12).text_color(C.textPrimary).child("Add"))))
-            .child(label("Review prompt"))
-            .child(hint("The first message of an AI review. {url}, {number} and {title} are the pull request's."))
-            .child(field(this.prompt))
+            .child(label("Pull request prompts"))
+            .child(hint("AI review and Address review send theirs; Open in Claude types its own without sending. {url}, {number} and {title} are the pull request's."))
+            .child(v_flex().w_full().gap(6)
+                .child(field(this.prompt))
+                .child(field(this.addressPrompt))
+                .child(field(this.openPrompt)))
             .child(this.servers(label, hint, field))
             .child(div().flex_1())
             .child(h_flex().pt(16).justify_end()

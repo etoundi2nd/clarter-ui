@@ -2,7 +2,7 @@
 # GitHub facts for the Clarter UI layout, through `gh` (Python 3, standard library):
 #   github.py prs <owner/repo#n> ...   each PR's state, review, CI, conflicts, comments
 #   github.py repo <folder>            the folder's GitHub URL, commits behind upstream
-#   github.py involved <folder>        open PRs in that repo that involve the user
+#   github.py involved <folder> [filter]   open PRs in that repo: involved (default), mine, review, all
 #   github.py pull <folder>            git pull --ff-only there, then forget its cached state
 #   github.py branches <owner/repo> <branch> ...   the PRs whose head is each branch, newest first
 # Prints JSON. gh is asked at most every TTL seconds per question (cache in
@@ -11,7 +11,7 @@ import concurrent.futures, hashlib, json, os, re, subprocess, sys, time
 
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "clarter-ui")
 OPEN_TTL, DONE_TTL, REPO_TTL = 60, 3600, 60
-FIELDS = "number,url,title,author,state,isDraft,reviewDecision,statusCheckRollup,mergeable,autoMergeRequest,latestReviews,reviewRequests,comments,updatedAt"
+FIELDS = "number,url,title,author,state,isDraft,reviewDecision,statusCheckRollup,mergeable,mergeStateStatus,autoMergeRequest,latestReviews,reviewRequests,comments,updatedAt"
 
 
 def sh(args, cwd=None, timeout=20):
@@ -70,6 +70,10 @@ def review_of(d):
     return None
 
 
+# GitHub's own verdict: required reviews and checks pass, no conflict, branch not behind a strict base.
+READY = ("CLEAN", "HAS_HOOKS")
+
+
 def author_of(a):
     if not a or not a.get("login"):
         return None
@@ -86,10 +90,11 @@ def shape(d):
         (q.get("login") or q.get("name") or q.get("slug")) for q in d.get("reviewRequests") or []}
     reviewers.discard(None)
     submitted = [r.get("submittedAt") for r in latest if r.get("submittedAt")]
+    ready = lifecycle == "open" and d.get("mergeStateStatus") in READY
     return {
         "number": d["number"], "url": d["url"], "title": d["title"], "lifecycle": lifecycle,
         "author": author_of(d.get("author")),
-        "review": review_of(d), "ci": ci_of(d.get("statusCheckRollup")),
+        "review": "ready" if ready else review_of(d), "ci": ci_of(d.get("statusCheckRollup")),
         "conflict": d.get("mergeable") == "CONFLICTING",
         "comments": len(d.get("comments") or []),
         "approvals": sum(1 for r in latest if r["state"] == "APPROVED"), "reviewers": len(reviewers),
@@ -102,7 +107,7 @@ def pr(key):
     def compute():
         out = sh(["gh", "pr", "view", number, "--repo", repo, "--json", FIELDS])
         return shape(json.loads(out)) if out else None
-    return cached("pr.v2:" + key, lambda v: OPEN_TTL if v["lifecycle"] in ("open", "draft", "queued") else DONE_TTL, compute)
+    return cached("pr.v3:" + key, lambda v: OPEN_TTL if v["lifecycle"] in ("open", "draft", "queued") else DONE_TTL, compute)
 
 
 def slug_of(url):
@@ -122,18 +127,29 @@ def repo(folder):
     return cached("repo:" + folder, REPO_TTL, compute)
 
 
-def involved(folder):
+FILTERS = {
+    "involved": (["--search", "involves:@me"], 30),
+    "mine": (["--author", "@me"], 30),
+    "review": (["--search", "review:required draft:false"], 50),
+    "all": ([], 50),
+}
+
+
+def involved(folder, name="involved"):
     info = repo(folder)
     slug = info.get("slug")
+    name = name if name in FILTERS else "involved"
     if not slug:
-        return {"repo": None, "prs": []}
+        return {"repo": None, "filter": name, "prs": []}
+    args, limit = FILTERS[name]
     def compute():
-        out = sh(["gh", "pr", "list", "--repo", slug, "--search", "involves:@me", "--state", "open", "--limit", "20", "--json", FIELDS])
+        out = sh(["gh", "pr", "list", "--repo", slug, *args, "--state", "open", "--limit", str(limit), "--json", FIELDS])
         return [shape(d) for d in json.loads(out)] if out else None
-    return {"repo": slug.split("/")[-1], "url": info.get("url"), "prs": cached("involved.v2:" + slug, OPEN_TTL, compute) or []}
+    return {"repo": slug.split("/")[-1], "url": info.get("url"), "filter": name,
+            "prs": cached(f"prs.v3:{name}:{slug}", OPEN_TTL, compute) or []}
 
 
-BRANCH_PR = "number url title state isDraft updatedAt reviewDecision mergeable author { login } comments { totalCount } " \
+BRANCH_PR = "number url title state isDraft updatedAt reviewDecision mergeable mergeStateStatus author { login } comments { totalCount } " \
     "autoMergeRequest { enabledAt } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
 ROLLUP = {"SUCCESS": "pass", "FAILURE": "fail", "ERROR": "fail", "PENDING": "pending", "EXPECTED": "pending"}
 DECISION = {"APPROVED": "approved", "CHANGES_REQUESTED": "changes-requested", "REVIEW_REQUIRED": "review-pending"}
@@ -141,13 +157,14 @@ DECISION = {"APPROVED": "approved", "CHANGES_REQUESTED": "changes-requested", "R
 
 def branch_pr(d):
     state = d["state"]
+    ready = state == "OPEN" and not d.get("isDraft") and not d.get("autoMergeRequest") and d.get("mergeStateStatus") in READY
     commits = (d.get("commits") or {}).get("nodes") or []
     rollup = ((commits[0].get("commit") or {}).get("statusCheckRollup") or {}) if commits else {}
     return {
         "number": d["number"], "url": d["url"], "title": d["title"],
         "lifecycle": "merged" if state == "MERGED" else "closed" if state == "CLOSED" else "draft" if d.get("isDraft")
         else "queued" if d.get("autoMergeRequest") else "open",
-        "author": author_of(d.get("author")), "review": DECISION.get(d.get("reviewDecision")),
+        "author": author_of(d.get("author")), "review": "ready" if ready else DECISION.get(d.get("reviewDecision")),
         "ci": ROLLUP.get(rollup.get("state")), "conflict": d.get("mergeable") == "CONFLICTING",
         "comments": (d.get("comments") or {}).get("totalCount", 0), "approvals": 0, "reviewers": 0,
         "updatedAt": d.get("updatedAt"),
@@ -173,7 +190,7 @@ def branches(slug, names):
                 if prs:
                     result[n] = prs
         return result
-    return cached("branches.v1:" + slug + ":" + "\0".join(sorted(names)), OPEN_TTL, compute) or {}
+    return cached("branches.v2:" + slug + ":" + "\0".join(sorted(names)), OPEN_TTL, compute) or {}
 
 
 def pull(folder):
@@ -206,7 +223,7 @@ def main():
     elif mode == "repo":
         result = {f: repo(f) for f in args}
     else:
-        result = involved(args[0])
+        result = involved(args[0], *args[1:2])
     json.dump(result, sys.stdout, separators=(",", ":"))
 
 

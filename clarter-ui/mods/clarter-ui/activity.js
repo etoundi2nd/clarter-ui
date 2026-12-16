@@ -26,11 +26,20 @@ function plan(account) {
     return org ? org[0].toUpperCase() + org.slice(1) : null;
 }
 
+const PR_FILTERS = [
+    { id: "involved", label: "Involved", tip: "Open pull requests that involve you" },
+    { id: "mine", label: "Mine", tip: "Open pull requests you created" },
+    { id: "review", label: "To review", tip: "Open pull requests awaiting review (not drafts)" },
+    { id: "all", label: "All", tip: "All open pull requests" },
+];
+
 const left = (s) => s < 3600 ? `${Math.max(1, Math.floor(s / 60))}m` : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
 
 export class Activity {
     init(cx) {
         this.involved = null;
+        this.prFilter = localStorage.getItem("clarter-ui.prFilter") ?? "involved";
+        if (!PR_FILTERS.some((f) => f.id === this.prFilter)) this.prFilter = "involved";
         this.servers = [];
         this.projectsText = undefined;
         this.projects = {};
@@ -38,6 +47,7 @@ export class Activity {
         this.schedulesAt = 0;
         this.runs = liveRuns();
         this.starting = new Set();
+        this.inactiveOpen = localStorage.getItem("clarter-ui.inactiveSchedulesOpen") === "1";
         this.usage = [];
         try { this.seen = JSON.parse(localStorage.getItem("clarter-ui.seenReviews") ?? "{}"); } catch { this.seen = {}; }
         if (checking()) return;
@@ -57,10 +67,7 @@ export class Activity {
         cx.spawn(async (cx) => {
             try {
                 if (space?.folder && !space.machine) {
-                    this.involved = json(await python(["-I", `${appHome()}/mods/clarter-ui/github.py`, "involved", space.folder]));
-                    // A PR seen for the first time is the baseline: only reviews after it count as new.
-                    for (const pr of this.involved?.prs ?? []) if (!(pr.url in this.seen)) this.seen[pr.url] = pr.lastReviewAt ?? "";
-                    localStorage.setItem("clarter-ui.seenReviews", JSON.stringify(this.seen));
+                    await this.loadPrs(space.folder);
                     this.project = await projectOf(space.folder);
                     this.root = this.project.root;
                     ({ text: this.projectsText, all: this.projects } = await loadProjects());
@@ -73,6 +80,43 @@ export class Activity {
                 cx.notify();
             } finally { this.busy = false; }
         });
+    }
+
+    async loadPrs(folder) {
+        const filter = this.prFilter;
+        const found = json(await python(["-I", `${appHome()}/mods/clarter-ui/github.py`, "involved", folder, filter]));
+        if (filter !== this.prFilter) return;
+        this.involved = found;
+        // A PR seen for the first time is the baseline: only reviews after it count as new.
+        for (const pr of this.involved?.prs ?? []) if (!(pr.url in this.seen)) this.seen[pr.url] = pr.lastReviewAt ?? "";
+        localStorage.setItem("clarter-ui.seenReviews", JSON.stringify(this.seen));
+    }
+
+    setPrFilter(id, cx) {
+        if (id === this.prFilter) return;
+        this.prFilter = id;
+        localStorage.setItem("clarter-ui.prFilter", id);
+        this.involved = this.involved && { ...this.involved, prs: [], loading: true };
+        cx.notify();
+        const space = spaces().find((s) => s.active);
+        if (space?.folder && !space.machine) cx.spawn(async (cx) => { await this.loadPrs(space.folder); cx.notify(); });
+    }
+
+    // One 20px line: the filter chips, then the repo name.
+    prFilters() {
+        return h_flex().w_full().h(20).flex_none().pl(6).pr(8).gap(2).items_start()
+            .children(PR_FILTERS.map((f) => {
+                const on = f.id === this.prFilter;
+                return div().id(`pr-filter-${f.id}`).flex_none().h(16).px(5).rounded(4).cursor_pointer()
+                    .when(on, (el) => el.bg(C.bgRowSelected))
+                    .hover((s) => s.bg(C.bgRowSelected))
+                    .tooltip(f.tip)
+                    .on_mouse_down("left", stop)
+                    .on_click((_e, cx) => { cx.stop_propagation(); this.setPrFilter(f.id, cx); })
+                    .child(div().text_size(10).line_height("16px").text_color(on ? C.textPrimary : C.textMuted).child(f.label));
+            }))
+            .child(div().flex_1().min_w(0))
+            .child(div().flex_shrink(1).min_w(0).truncate().text_size(10).line_height("16px").text_color(C.textMuted).child(this.involved.repo));
     }
 
     // Layout settings writes projects.json: show its change within a second.
@@ -127,6 +171,24 @@ export class Activity {
             .when(divider, (el) => el.child(div().absolute().left(8).right(8).top(0).h(1).bg(C.borderSection)))
             .child(div().absolute().left(8).top(8).text_size(12).line_height("14px").font_weight(500).text_color(C.textMuted).child(label))
             .when(count != null, (el) => el.child(div().absolute().right(9).top(9).text_size(10).line_height("12px").text_color(C.textMuted).child(String(count))));
+    }
+
+    // The fold row of the switched-off schedules; open or closed is kept across restarts.
+    inactiveHeading(count) {
+        const open = this.inactiveOpen;
+        return h_flex().id("schedules-inactive").w_full().h(26).flex_none().px(8).items_center().gap(4).rounded(4).cursor_pointer()
+            .hover((s) => s.bg(C.bgRowSelected))
+            .tooltip(open ? "Hide switched-off schedules" : "Show switched-off schedules")
+            .on_mouse_down("left", stop)
+            .on_click((_e, cx) => {
+                cx.stop_propagation();
+                this.inactiveOpen = !open;
+                localStorage.setItem("clarter-ui.inactiveSchedulesOpen", this.inactiveOpen ? "1" : "0");
+                cx.notify();
+            })
+            .child(svg(ICON(open ? "tree-chevron-down" : "tree-chevron-right")).size(12).flex_none().text_color(C.textTertiary))
+            .child(div().flex_1().min_w(0).truncate().text_size(11).line_height("14px").text_color(C.textMuted).child("Inactive"))
+            .child(div().flex_none().text_size(10).line_height("12px").text_color(C.textMuted).child(String(count)));
     }
 
     prRow(pr) {
@@ -249,9 +311,11 @@ export class Activity {
         const space = spaces().find((s) => s.active);
         const prs = this.involved?.prs ?? [];
         const sections = [];
-        if (prs.length) sections.push(v_flex().w_full().flex_none()
-            .child(this.heading("Pull requests", prs.length, false))
-            .child(div().w_full().h(20).relative().child(div().absolute().left(8).top(1).text_size(10).line_height("12px").text_color(C.textMuted).child(`Involved · ${this.involved.repo}`)))
+        if (this.involved?.repo) sections.push(v_flex().w_full().flex_none()
+            .child(this.heading("Pull requests", this.involved.loading ? null : prs.length, false))
+            .child(this.prFilters())
+            .when(!prs.length, (el) => el.child(div().w_full().h(28).px(8).pt(6).text_size(11).text_color(C.textMuted)
+                .child(this.involved.loading ? "Loading…" : "No pull requests match this filter.")))
             // Heading and scope line take 50px of the section's half of the panel; the rows scroll in the rest.
             .child(v_flex().id("pr-list").w_full().flex_none().overflow_y_scrollbar()
                 // A scroll area needs a definite height to scroll; max_h alone only clips. Rows are 40px.
@@ -261,9 +325,15 @@ export class Activity {
         if (servers.length) sections.push(v_flex().w_full().flex_none()
             .child(this.heading("Servers", servers.length, sections.length > 0))
             .children(servers.map((srv) => this.serverRow(srv, space))));
-        if (this.schedules.length) sections.push(v_flex().w_full().flex_none()
-            .child(this.heading("Schedules", this.schedules.length, sections.length > 0))
-            .children(this.schedules.map((row) => this.scheduleRow(row))));
+        if (this.schedules.length) {
+            // Switched-off schedules sit in their own group under the active ones, closed unless opened.
+            const active = this.schedules.filter((row) => row.on), inactive = this.schedules.filter((row) => !row.on);
+            sections.push(v_flex().w_full().flex_none()
+                .child(this.heading("Schedules", active.length, sections.length > 0))
+                .children(active.map((row) => this.scheduleRow(row)))
+                .when(inactive.length > 0, (el) => el.child(this.inactiveHeading(inactive.length)))
+                .when(inactive.length > 0 && this.inactiveOpen, (el) => el.children(inactive.map((row) => this.scheduleRow(row)))));
+        }
         const session = this.session();
         if (this.usage.length || session) sections.push(v_flex().w_full().flex_none()
             .child(this.heading("Usage", null, sections.length > 0))

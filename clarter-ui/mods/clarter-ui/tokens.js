@@ -73,7 +73,7 @@ export function age(iso) {
 }
 
 // The layout's own settings (the sidebar's "Layout settings"), kept in shared "clarter-ui.settings".
-export const SETTINGS_DEFAULTS = { aiCommands: ["claude"], aiCommand: "claude", reviewPrompt: "Review pull request {url}" };
+export const SETTINGS_DEFAULTS = { aiCommands: ["claude"], aiCommand: "claude", reviewPrompt: "Review pull request {url}", addressPrompt: "/address-review-comments {url}", openPrompt: "{url} " };
 export function layoutSettings(shared) {
     const s = { ...SETTINGS_DEFAULTS, ...(shared("clarter-ui.settings") ?? {}) };
     if (!s.aiCommands.includes(s.aiCommand)) s.aiCommand = s.aiCommands[0] ?? null;

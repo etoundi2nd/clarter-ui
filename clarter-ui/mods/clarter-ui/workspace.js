@@ -5,6 +5,7 @@ import { spaces, panes, agents, run, openOverlay, layout, window, settings, next
 import { C, ICON, AUTO, stop, LAUNCHER, findLauncher } from "./tokens.js";
 import { openSettings } from "./github.js";
 import { closeTab, isPlaceholder } from "./empty.js";
+import { watchPrRequests } from "./pr-actions.js";
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 
@@ -40,6 +41,7 @@ export class Toolbar {
     init(cx) {
         findLauncher(exec, appHome);
         if (checking()) return;
+        watchPrRequests(cx);
         cx.spawn(async (cx) => {
             for (;;) {
                 const c = await nextCommand();
