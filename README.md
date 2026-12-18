@@ -7,7 +7,7 @@ and an Activity panel with your pull requests, dev servers and plan limits.
 
 | Layout | |
 | --- | --- |
-| [Clarter UI](clarter-ui/) | spaces with their agents, PR states, an Activity panel with PRs, servers and usage, a Branches panel, a + menu with one row per signed-in agent account, a ⌃Tab agent switcher, and a Files panel that edits files |
+| [Clarter UI](clarter-ui/) | spaces with their agents, PR states, an Activity panel with PRs, servers and usage, a Branches panel, a Notes panel with to-dos, a + menu with one row per signed-in agent account, a ⌃Tab agent switcher, and a Files panel that edits files |
 
 ## Install
 
@@ -21,7 +21,7 @@ herdr-app do layout.switch '{"name":"clarter-ui"}'
 ```
 
 Then merge `clarter-ui/keys.json` into `~/.config/herdr-app/keys.json` for `cmd-alt-b`
-(Activity panel), the `cmd-alt` reply actions on Claude Code panes, `cmd-shift-a` (+ menu),
+(Activity panel), `cmd-alt-n` (Notes panel), the `cmd-alt` reply actions on Claude Code panes, `cmd-shift-a` (+ menu),
 `cmd-shift-x` (close pane) and `ctrl-tab` (agent switcher). Needs `python3`, and `gh` signed in for the GitHub parts.
 It needs no other mod. `clarter-ui/mods/clarter-ui/README.md` lists the mods; `clarter-ui/RECIPE.md` describes everything it does and assumes.
 

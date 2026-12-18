@@ -80,7 +80,12 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
 - **AI review** opens a tab named `Review #N` in the repo's folder, runs the selected command in
   your interactive shell (aliases and functions work) and sends the review prompt as its first
   message.
-- `cmd-alt-b` toggles the Activity panel; Files, Changes and Branches share the same panel.
+- `cmd-alt-b` toggles the Activity panel; Files, Changes, Branches and Notes share the same panel.
+- **Notes panel** (`notes.js`, the toolbar's Notes button or `cmd-alt-n`): a Markdown notepad kept in
+  `~/.config/herdr-app/notes.md`, saved 0.7 s after the last keystroke, on blur and on ⌘S (refused
+  when the file changed on disk meanwhile). `- [ ]` lines are to-dos: the header's checklist button
+  adds one, ⌘↩ ticks or unticks the one under the cursor. Edits made elsewhere load within 3 s
+  while nothing is unsaved.
 - **Files panel** (`files-edit`): local files open editable, ⌘S or Save writes them (refused when the
   file changed on disk meanwhile), `●` marks unsaved changes. Files on another machine or over
   400,000 characters stay read-only. Right-click a file, a folder or the empty tree for New file,
@@ -121,9 +126,9 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   `sidebar` column (blocks `brand`, `spaces`, `sidebar-footer`) and the `work` column (blocks
   `toolbar`, `work-body` row, `status`). `work-body` holds `main` (the tab, panes as cards with a
   `clarter-ui-pane` header) and the hidden `panel` column with a `panel-body` stack of `activity`,
-  `files-edit`, the shipped `changes` and `branches`.
+  `files-edit`, the shipped `changes`, `branches` and `notes`.
 - `mods/clarter-ui`: one mod; `props.role` picks brand, spaces, footer, toolbar, activity,
-  status, branches (`branches.js`, and branch-menu, its right-click popup), settings (the dialog), prlist (a session's PR dropdown) or empty (the "No sessions"
+  status, branches (`branches.js`, and branch-menu, its right-click popup), notes (`notes.js`), settings (the dialog), prlist (a session's PR dropdown) or empty (the "No sessions"
   tab, `empty.js`). `tokens.js` holds the colours; `github.js` the PR states, the PR row and AI review.
 - `mods/clarter-ui-pane`: the pane header.
 - `mods/clarter-ui-launcher`, `clarter-ui-switcher`, `clarter-ui-close`, `clarter-ui-server-stop`:

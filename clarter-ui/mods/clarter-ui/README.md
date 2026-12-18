@@ -6,7 +6,7 @@ third-party mod being installed.
 
 | Mod | What it is |
 | --- | --- |
-| `clarter-ui` | sidebar, toolbar, activity, branches, footer, settings (`props.role` picks the part) |
+| `clarter-ui` | sidebar, toolbar, activity, branches, notes, footer, settings (`props.role` picks the part) |
 | `clarter-ui-pane` | pane header, selection bar and reply actions |
 | `clarter-ui-launcher` | the + menu: start a CLI or agent (one row per signed-in account), resume a session, worktrees, add spaces |
 | `clarter-ui-switcher` | ⌃Tab agent switcher, most recently used first |

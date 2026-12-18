@@ -1,6 +1,7 @@
 {
   "layout:clarter-ui": {
     "cmd-alt-b": "clarter-ui.toggle-activity",
+    "cmd-alt-n": "clarter-ui.toggle-notes",
     "cmd-alt-q": "clarter-ui-pane.quote",
     "cmd-alt-k": "clarter-ui-pane.ask",
     "cmd-alt-d": "clarter-ui-pane.dictate",

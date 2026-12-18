@@ -148,6 +148,16 @@
                           "role": "branches"
                         }
                       }
+                    },
+                    {
+                      "id": "notes",
+                      "type": "block",
+                      "content": {
+                        "mod": "clarter-ui",
+                        "props": {
+                          "role": "notes"
+                        }
+                      }
                     }
                   ],
                   "active": "activity"
