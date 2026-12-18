@@ -150,7 +150,10 @@ export class Branches {
         if (checking()) return;
         cx.timer.every(1000, (cx) => {
             const key = JSON.stringify(location());
-            if (key !== this.loadedFor || (panelShown("branches") && Date.now() - this.loadedAt > 5000)) this.load(cx);
+            // Only the 5-second refresh waits for a visible window; a new location always loads,
+            // or a covered window would show "Loading…" until it is uncovered.
+            const due = panelShown("branches") && window()?.visible !== false && Date.now() - this.loadedAt > 5000;
+            if (key !== this.loadedFor || due) this.load(cx);
         });
         cx.timer.every(150, (cx) => {
             const r = shared(REQUEST);
@@ -162,7 +165,7 @@ export class Branches {
     }
 
     load(cx) {
-        if (this.loading || window()?.visible === false) return;
+        if (this.loading) return;
         const loc = location();
         this.loading = true;
         this.loadedFor = JSON.stringify(loc);
