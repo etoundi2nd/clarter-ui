@@ -42,13 +42,7 @@ export const C = {
     fgAttention: "#d29922",
 };
 
-// Over9k's launcher (github.com/herunan/herdr-over9k) when it's installed, else Herdr's own menu.
-export const LAUNCHER = { mod: "new-menu", kind: "popup", width: 250, height: 512 };
-export function findLauncher(exec, appHome) {
-    exec("test", ["-f", `${appHome()}/mods/over9k-new-menu/mod.json`])
-        .then((r) => { if (r?.code === 0) Object.assign(LAUNCHER, { mod: "over9k-new-menu", width: 340, height: 640 }); })
-        .catch(() => {});
-}
+export const LAUNCHER = { mod: "clarter-ui-launcher", kind: "popup", width: 400, height: 640 };
 
 export const ICON = (name) => `mods/clarter-ui/icons/${name}.svg`;
 

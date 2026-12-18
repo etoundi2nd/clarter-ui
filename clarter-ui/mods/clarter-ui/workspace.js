@@ -2,9 +2,9 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, agents, run, openOverlay, layout, window, settings, nextCommand, checking, exec, appHome } from "herdr";
-import { C, ICON, AUTO, stop, LAUNCHER, findLauncher } from "./tokens.js";
+import { C, ICON, AUTO, stop, LAUNCHER } from "./tokens.js";
 import { openSettings } from "./github.js";
-import { closeTab, isPlaceholder } from "./empty.js";
+import { closeTab, closePane, isPlaceholder } from "./empty.js";
 import { watchPrRequests } from "./pr-actions.js";
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -37,15 +37,32 @@ function tabLabel(tab, lead) {
     return !tab.named && telling ? live : base;
 }
 
+// At once, as the pane header's close does, unless an agent there is still working: then
+// clarter-ui-close asks first. keep: the space this is the last terminal of.
+function closeFocusedPane() {
+    const p = panes().find((x) => x.focused);
+    if (!p?.pane) return;
+    const busy = agents().some((a) => a.pane === p.pane && (a.status === "working" || a.status === "blocked"));
+    if (!busy) return closePane(p.pane);
+    const space = spaces().find((s) => s.tabs.some((t) => t.id === p.tab));
+    const last = space && panes().filter((x) => x.terminal && space.tabs.some((t) => t.id === x.tab)).length === 1;
+    openOverlay({ mod: "clarter-ui-close", kind: "dialog", width: 380, height: 150, props: { panes: [p.pane], ...(last ? { keep: space.id } : {}) } });
+}
+
+function openSwitcher() {
+    openOverlay({ mod: "clarter-ui-switcher", kind: "dialog", width: 460, height: Math.min(520, 12 + 35 * Math.max(1, agents().length)) });
+}
+
 export class Toolbar {
     init(cx) {
-        findLauncher(exec, appHome);
         if (checking()) return;
         watchPrRequests(cx);
         cx.spawn(async (cx) => {
             for (;;) {
                 const c = await nextCommand();
                 if (/toggle-activity$/.test(c)) togglePanel("activity");
+                else if (/close-pane$/.test(c)) closeFocusedPane();
+                else if (/switcher$/.test(c)) openSwitcher();
                 else if (/settings$/.test(c)) openSettings();
                 cx.notify();
             }

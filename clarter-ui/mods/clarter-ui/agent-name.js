@@ -1,5 +1,5 @@
-// From Over9k (github.com/herunan/herdr-over9k, MIT): an agent's name from its terminal
-// title, as Over9k's sidebar shows it. Claude Code titles its terminal with the task;
+// An agent's name from its terminal title. Copied into clarter-ui-switcher (mods can't import
+// from each other): change both. Claude Code titles its terminal with the task;
 // Codex with "<thread title> | <model> <effort> | Context N% used" (tui.terminal_title
 // in ~/.codex/config.toml; a new thread's title is its id until its first answer);
 // Pi and others like it with "<app> - <name> - <folder>" (Pi names a session

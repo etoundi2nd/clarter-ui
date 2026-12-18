@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# From Over9k (github.com/herunan/herdr-over9k, MIT), writing to its own cache.
 # The pull requests a Claude Code session created or worked on, and each one's
 # state and CI, for the PR chip on agent rows (main.js prChip).
 #   argv: transcripts (~/.claude/projects/<folder>/<session>.jsonl)

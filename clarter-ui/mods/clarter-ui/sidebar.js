@@ -1,4 +1,4 @@
-// The left sidebar: Spaces and their agents in one list (the Over9k idea), with the
+// The left sidebar: Spaces and their agents in one list, with the
 // window's brand row above and Settings / Add machine below.
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
@@ -6,7 +6,7 @@ import {
     spaces, panes, agents, terminals, focused, setAgentOrder, run, openOverlay, exec, appHome, readTextFile,
     layout, window, shared, setShared, checking, updates, notify, home,
 } from "herdr";
-import { C, ICON, AUTO, stop, duration, LAUNCHER, findLauncher } from "./tokens.js";
+import { C, ICON, AUTO, stop, duration, LAUNCHER } from "./tokens.js";
 import { prStatusChip, prMenuChip, openSettings } from "./github.js";
 
 const MAX_SESSION_PRS = 12;
@@ -97,7 +97,6 @@ export class Spaces {
         // The Spaces header's + opens a terminal here: ~/development when there is one, else home.
         this.newSpace = { folder: home(), name: "home" };
         if (checking()) return;
-        findLauncher(exec, appHome);
         exec("test", ["-d", `${home()}/development`]).then((r) => { if (r?.code === 0) this.newSpace = { folder: `${home()}/development`, name: "development" }; }).catch(() => {});
         cx.timer.every(10000, (cx) => { this.loadInfo(cx); this.arrange(cx); if (!Object.keys(this.repos).length) this.loadRepos(cx); });
         cx.timer.every(30000, (cx) => this.loadPrs(cx));
@@ -110,7 +109,7 @@ export class Spaces {
         this.loadRepos(cx);
     }
 
-    // Model, effort, context and last reply of each Claude Code agent here: Over9k's reader.
+    // Model, effort, context and last reply of each Claude Code agent here (claude-info.py).
     loadInfo(cx) {
         if (this.infoBusy || window()?.visible === false) return;
         this.infoBusy = true;
@@ -175,7 +174,7 @@ export class Spaces {
         });
     }
 
-    // Each session's main pull request (Over9k's pr-info.py finds it in the transcript),
+    // Each session's main pull request (pr-info.py finds it in the transcript),
     // then its review, CI and conflict state (github.py).
     loadPrs(cx) {
         const paths = [...new Set(Object.values(this.info).map((i) => i?.transcript).filter(Boolean))];

@@ -44,10 +44,6 @@ def main():
         if not email:
             continue
         usage = load(os.path.join(d, "usage.json"))
-        # Over9k's optional status line saves the default account's limits in its own cache.
-        if not usage and d == os.path.join(HOME, ".claude"):
-            saved = load(os.path.join(HOME, ".cache", "over9k", "usage", "claude.json"))
-            usage = {"at": saved.get("at"), "rate_limits": {k: v for k, v in saved.items() if k in ("five_hour", "seven_day", "seven_day_opus")} or None}
         entry = {"dir": d, "open": d in open_dirs, "displayName": oauth.get("displayName"), "email": email,
                  "org": oauth.get("organizationName"), "oauth": oauth, "at": usage.get("at"), "limits": usage.get("rate_limits")}
         # Two profiles signed in to one account are one account, with the newest limits either saved.

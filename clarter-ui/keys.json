@@ -9,6 +9,14 @@
     "cmd-alt-p": "clarter-ui-pane.pin",
     "cmd-alt-r": "clarter-ui-pane.read",
     "cmd-alt-m": "clarter-ui-pane.chapters",
-    "cmd-alt-s": "clarter-ui-pane.bar"
+    "cmd-alt-s": "clarter-ui-pane.bar",
+    "cmd-shift-a": "mod.open:clarter-ui-launcher",
+    "cmd-shift-x": "clarter-ui.close-pane",
+    "ctrl-tab": "clarter-ui.switcher",
+    "ctrl-shift-tab": "clarter-ui.switcher"
+  },
+  "mod:clarter-ui-switcher": {
+    "ctrl-tab": "clarter-ui-switcher.next",
+    "ctrl-shift-tab": "clarter-ui-switcher.prev"
   }
 }

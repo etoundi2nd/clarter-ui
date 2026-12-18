@@ -81,6 +81,15 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   your interactive shell (aliases and functions work) and sends the review prompt as its first
   message.
 - `cmd-alt-b` toggles the Activity panel; Files, Changes and Branches share the same panel.
+- **Files panel** (`files-edit`): local files open editable, ⌘S or Save writes them (refused when the
+  file changed on disk meanwhile), `●` marks unsaved changes. Files on another machine or over
+  400,000 characters stay read-only. Right-click a file, a folder or the empty tree for New file,
+  New folder, Rename and Delete (to the Trash locally).
+- **+ menu** (`clarter-ui-launcher`, also `cmd-shift-a`): start a CLI or agent, resume a session,
+  worktrees, add spaces. An agent with more than one signed-in account gets one row per account.
+- `cmd-shift-x` closes the focused pane, asking first when its agent is working
+  (`clarter-ui-close`); `ctrl-tab` / `ctrl-shift-tab` cycle agents, most recent first
+  (`clarter-ui-switcher`).
 - **Branches panel** (the toolbar's last button): the focused pane's repo (else the space's) as a
   tree of Worktrees (linked ones, not the main checkout), Branches (local, grouped into folders
   by `/`, main/master/develop first, the current one ticked and bold, `N↓ N↑` or `gone` against
@@ -112,17 +121,19 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   `sidebar` column (blocks `brand`, `spaces`, `sidebar-footer`) and the `work` column (blocks
   `toolbar`, `work-body` row, `status`). `work-body` holds `main` (the tab, panes as cards with a
   `clarter-ui-pane` header) and the hidden `panel` column with a `panel-body` stack of `activity`,
-  the shipped `files`, the shipped `changes` and `branches`.
+  `files-edit`, the shipped `changes` and `branches`.
 - `mods/clarter-ui`: one mod; `props.role` picks brand, spaces, footer, toolbar, activity,
   status, branches (`branches.js`, and branch-menu, its right-click popup), settings (the dialog), prlist (a session's PR dropdown) or empty (the "No sessions"
   tab, `empty.js`). `tokens.js` holds the colours; `github.js` the PR states, the PR row and AI review.
 - `mods/clarter-ui-pane`: the pane header.
+- `mods/clarter-ui-launcher`, `clarter-ui-switcher`, `clarter-ui-close`, `clarter-ui-server-stop`:
+  the + menu and its dialogs, copied from Over9k (MIT); `mods/files-edit`: Herdr's `files`, editable.
 - Herdr functions: `spaces`, `panes`, `agents`, `terminals`, `focused`, `layout`, `window`,
   `shared`, `setShared`, `exec`, `openOverlay`, `nextCommand`; commands `space.select`,
   `space.rename`, `tab.new`, `tab.select`, `tab.close`, `tab.rename`, `pane.focus`, `pane.close`,
   `pane.split`, `pane.zoom`, `terminal.kill`, `terminal.peek`, `layout.show`, `layout.hide`,
   `layout.select`, `layout.resize`, `app.settings`, `mod.open`.
-- Shipped mods it opens: `menu`, `picker`, `machine-add`, `files`, `changes`, `new-menu`; icons
+- Shipped mods it opens: `menu`, `picker`, `machine-add`, `changes`; icons
   from `workspace-chrome` and `pane`.
 - Programs it runs (`exec`): `python3` with its own scripts, `gh`, `git`, `ps`, `open`, `test`, and
   `herdr-task` when installed (`list --json` with each row's `cwd` and `next_at`, `run-now`, `on`/`off`
@@ -142,12 +153,10 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
 - It reaches the network only through `gh` (GitHub) and `git pull`. It reads Claude Code's files
   under `~/.claude*` and `~/.claude.json`, and Codex's under `~/.codex`.
 - Plan limits are what each account's status line last saved: `<profile>/usage.json` as
-  `{at, rate_limits}`, or Over9k's `~/.cache/over9k/usage/claude.json` for `~/.claude`. Without
+  `{at, rate_limits}`. Without
   a status line that saves them, Usage shows only Codex.
 - Moving tabs by folder is eager: `cd` a terminal into another space's folder and it moves
   there. Tabs named `⏰ …` (scheduled runs) keep that name when moved.
-- The + menus use Over9k's launcher (`over9k-new-menu`) when it's installed, else Herdr's
-  `new-menu`, which ignores the Spaces header's folder.
 - Read aloud runs `speak.py` with Aloud installed through pipx
   (`~/Library/Application Support/pipx/venvs/aloud`); without it nothing is spoken. Fork resumes
   a session of another Claude account through a `claude-as <account>` shell function.

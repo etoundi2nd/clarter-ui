@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# From Over9k (github.com/herunan/herdr-over9k, MIT), writing to its own cache.
 # What the sidebar shows under each Claude Code agent, read from Claude Code's
 # own files (no status line involved):
 #   ~/.claude/sessions/<pid>.json   each running Claude Code: its session and folder
