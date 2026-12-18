@@ -1,10 +1,11 @@
 // The Notes panel: one Markdown notepad kept in <app home>/notes.md, saved as you type.
-// "- [ ] " lines are to-dos; ⌘↩ ticks or unticks the one under the cursor.
+// "- [ ] " lines are to-dos; ⌘↩ ticks or unticks the one under the cursor. The To-dos tab is todos.js.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { appHome, readTextFile, writeTextFile, checking, theme, window } from "herdr";
 import { C, AUTO, ICON } from "./tokens.js";
 import { togglePanel, panelShown } from "./workspace.js";
+import { TodoList } from "./todos.js";
 
 const SAVE_AFTER = 700;
 const TODO = /^(\s*[-*+] \[)([ xX])(\] )/;
@@ -23,7 +24,10 @@ export class Notes {
         this.notice = null;
         this.edits = 0;
         this.saving = false;
+        this.tab = "notes";
         if (checking()) return;
+        this.todos = new TodoList();
+        this.todos.load(cx);
         const t = theme();
         this.code = EditorState.new({ language: "markdown", value: "", font_family: "Inter", font_size: 13,
             line_numbers: false, folding: false, soft_wrap: true,
@@ -32,7 +36,11 @@ export class Notes {
         this.code.on("blur", (_e, cx) => this.save(cx));
         this.load(cx);
         // Picks up edits made elsewhere (an agent, another editor) while nothing here is unsaved.
-        cx.timer.every(3000, (cx) => { if (panelShown("notes") && window()?.visible !== false && !this.dirty()) this.load(cx); });
+        cx.timer.every(3000, (cx) => {
+            if (!panelShown("notes") || window()?.visible === false) return;
+            if (this.tab === "todos") this.todos.load(cx);
+            else if (!this.dirty()) this.load(cx);
+        });
     }
 
     dirty() { return this.original !== null && this.code.value() !== this.original; }
@@ -103,16 +111,28 @@ export class Notes {
             .child(svg(ICON(icon)).size(13).absolute().left(3.5).top(3.5).text_color(C.textSecondary));
     }
 
+    tabLabel(id, label) {
+        const on = this.tab === id;
+        return div().id(`notes-tab-${id}`).px(6).py(3).rounded(5).cursor_pointer().text_size(12).line_height(AUTO(12)).font_weight(500)
+            .text_color(on ? C.textPrimary : C.textTertiary).when(on, (el) => el.bg(C.bgRowSelected))
+            .hover((s) => s.text_color(C.textPrimary))
+            .on_click((_e, cx) => { this.tab = id; if (id === "todos") this.todos?.load(cx); cx.notify(); })
+            .child(label);
+    }
+
     render() {
-        const failed = this.notice?.startsWith("Not saved");
+        const todos = this.tab === "todos";
+        const notice = todos ? this.todos?.notice : this.notice;
+        const failed = notice?.startsWith("Not saved");
         return v_flex().id("notes-root").size_full().bg(C.bgSidebar)
             .child(div().w_full().h(29).flex_none().relative().border_b(1).border_color(C.borderSubtle)
-                .child(div().absolute().left(16).top(7).text_size(12).line_height(AUTO(12)).font_weight(500).text_color(C.textSecondary).child("Notes"))
-                .when(Boolean(this.notice), (el) => el.child(div().absolute().right(64).top(8).text_size(11).line_height(AUTO(11))
-                    .text_color(failed ? C.statusAttention : C.textMuted).child(failed ? "Not saved" : this.notice).tooltip(this.notice ?? "")))
-                .child(this.button("notes-todo", "checklist", "New to-do (⌘↩ ticks one)", 37, (_e, cx) => this.addTodo(cx)))
+                .child(h_flex().absolute().left(10).top(4).gap(2).child(this.tabLabel("notes", "Notes")).child(this.tabLabel("todos", "To-dos")))
+                .when(Boolean(notice), (el) => el.child(div().absolute().right(64).top(8).text_size(11).line_height(AUTO(11))
+                    .text_color(failed ? C.statusAttention : C.textMuted).child(failed ? "Not saved" : notice).tooltip(notice ?? "")))
+                .when(todos && Boolean(this.todos), (el) => el.child(this.button("todos-copy", "menu-copy", "Copy the open to-dos", 37, (_e, cx) => this.todos.copy(cx))))
+                .when(!todos, (el) => el.child(this.button("notes-todo", "checklist", "New to-do (⌘↩ ticks one)", 37, (_e, cx) => this.addTodo(cx))))
                 .child(this.button("notes-close", "note", "Hide Notes", 13, () => togglePanel("notes"))))
-            .child(this.code
+            .child(todos && this.todos ? this.todos.render() : this.code
                 ? div().id("notes-editor").flex_1().min_h(0).flex().flex_col().pl(8).pt(6)
                     .on_key_down((e, cx) => {
                         if (e.keystroke === "cmd-enter") { cx.stop_propagation(); this.toggleTodo(cx); }

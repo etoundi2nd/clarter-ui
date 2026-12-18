@@ -86,6 +86,14 @@ GitHub states use GitHub's own icons and colours: open `#3fb950`, draft `#9198a1
   when the file changed on disk meanwhile). `- [ ]` lines are to-dos: the header's checklist button
   adds one, ⌘↩ ticks or unticks the one under the cursor. Edits made elsewhere load within 3 s
   while nothing is unsaved.
+- **To-dos tab** (`todos.js`, beside Notes in the same panel): a checklist kept in
+  `~/.config/herdr-app/todos.md`, one `- [ ]` line per item, saved on every change. Type and press
+  Enter to add an item; pasting several lines adds one item per line, without their `- `, `* `, `• `,
+  `1. ` or `- [ ] ` markers (a `- [x]` line arrives ticked). Ticking an item moves it under
+  **Completed (n)**, collapsed until clicked, with Clear to remove them all; unticking puts it back
+  at the end of the open list. × deletes one, the header's copy button puts the open items on the
+  clipboard as a Markdown checklist. Lines in the file that aren't checklist items are dropped on
+  the next change.
 - **Files panel** (`files-edit`): local files open editable, ⌘S or Save writes them (refused when the
   file changed on disk meanwhile), `●` marks unsaved changes. Files on another machine or over
   400,000 characters stay read-only. Right-click a file, a folder or the empty tree for New file,

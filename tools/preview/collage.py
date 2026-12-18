@@ -60,7 +60,8 @@ tiles = [
     ("s-switcher.png", (1100, 840, 2100, 1160), "⌃Tab switcher", "Agents, most recent first"),
     ("s-close.png", (1215, 840, 1985, 1150), "Close dialog", "Asks before ending a working agent"),
     ("s-branches.png", (2600, 100, 3180, 660), "Branches panel", "Worktrees, branches, stashes"),
-    ("s-notes.png", (2330, 0, 3190, 860), "Notes panel", "A notepad with to-dos"),
+    ("s-notes.png", (2330, 0, 3190, 860), "Notes panel", "A Markdown notepad"),
+    ("s-todos.png", (2330, 0, 3190, 860), "To-dos tab", "Ticked items fold away"),
     (None, None, "Shortcuts", "Keyboard first"),
 ]
 

@@ -38,6 +38,7 @@ with `herdr-app shot <shots>/<name>.png`:
 | `s-close.png` | `clarter-ui.close-pane` on a working agent (then Cancel) |
 | `s-branches.png` | Branches panel (`layout.select` `panel-body`/`branches`) |
 | `s-notes.png` | Notes panel 420px wide (`layout.select` `panel-body`/`notes`), with sample text in the demo home's `notes.md` |
+| `s-todos.png` | the same panel on its To-dos tab with Completed open, with sample items in the demo home's `todos.md` (in the demo copy, start `notes.js` on `this.tab = "todos"` and `todos.js` on `this.showDone = true`) |
 
 Before shooting:
 

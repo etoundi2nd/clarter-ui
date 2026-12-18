@@ -7,7 +7,7 @@ and an Activity panel with your pull requests, dev servers and plan limits.
 
 | Layout | |
 | --- | --- |
-| [Clarter UI](clarter-ui/) | spaces with their agents, PR states, an Activity panel with PRs, servers and usage, a Branches panel, a Notes panel with to-dos, a + menu with one row per signed-in agent account, a ⌃Tab agent switcher, and a Files panel that edits files |
+| [Clarter UI](clarter-ui/) | spaces with their agents, PR states, an Activity panel with PRs, servers and usage, a Branches panel, a Notes panel with a Markdown notepad and a To-dos tab, a + menu with one row per signed-in agent account, a ⌃Tab agent switcher, and a Files panel that edits files |
 
 ## Install
 
