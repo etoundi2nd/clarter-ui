@@ -47,9 +47,9 @@ ACCENT = (130, 183, 237)
 W = 2400
 M = 64
 GAP = 32
-COLS = 4
+COLS = 5
 TILE_W = (W - 2 * M - (COLS - 1) * GAP) // COLS
-TILE_H = 470
+TILE_H = 420
 CAP_H = 92
 
 tiles = [
@@ -60,6 +60,7 @@ tiles = [
     ("s-switcher.png", (1100, 840, 2100, 1160), "⌃Tab switcher", "Agents, most recent first"),
     ("s-close.png", (1215, 840, 1985, 1150), "Close dialog", "Asks before ending a working agent"),
     ("s-branches.png", (2600, 100, 3180, 660), "Branches panel", "Worktrees, branches, stashes"),
+    ("s-notes.png", (2330, 0, 3190, 860), "Notes panel", "A notepad with to-dos"),
     (None, None, "Shortcuts", "Keyboard first"),
 ]
 
@@ -68,8 +69,9 @@ SHORTCUTS = [
     ("⌘⇧X", "close pane"),
     ("⌃Tab", "switch agent"),
     ("⌘⌥B", "Activity panel"),
-    ("⌘⌥Q / K / C", "quote, ask, copy reply"),
-    ("⌘⌥F / P / R", "fork, pin, read aloud"),
+    ("⌘⌥N", "Notes panel"),
+    ("⌘⌥Q/K/C", "quote, ask, copy"),
+    ("⌘⌥F/P/R", "fork, pin, read"),
 ]
 
 hero = img("s-main.png")
@@ -111,7 +113,8 @@ d.rounded_rectangle((M, y, M + hero_w - 1, y + hero_h - 1), 18, outline=BORDER, 
 y0 = y + hero_h + 72
 for i, (name, box, title, sub) in enumerate(tiles):
     r, c = divmod(i, COLS)
-    x = M + c * (TILE_W + GAP)
+    in_row = min(COLS, len(tiles) - r * COLS)
+    x = M + c * (TILE_W + GAP) + (COLS - in_row) * (TILE_W + GAP) // 2
     ty = y0 + r * (TILE_H + CAP_H + GAP)
     d.rounded_rectangle((x, ty, x + TILE_W, ty + TILE_H), 16, fill=CARD, outline=BORDER, width=2)
     if name:
@@ -121,14 +124,14 @@ for i, (name, box, title, sub) in enumerate(tiles):
         s_img, s_mask = rounded(src, 10)
         canvas.paste(s_img, (x + (TILE_W - src.width) // 2, ty + (TILE_H - src.height) // 2), s_mask)
     else:
-        ky = ty + 44
+        ky = ty + 32
         for key, what in SHORTCUTS:
-            d.rounded_rectangle((x + 32, ky - 8, x + 232, ky + 44), 10, fill=(36, 39, 43), outline=(74, 78, 83), width=2)
-            kf = font(24, "SemiBold")
+            d.rounded_rectangle((x + 24, ky - 6, x + 174, ky + 38), 9, fill=(36, 39, 43), outline=(74, 78, 83), width=2)
+            kf = font(21, "SemiBold")
             kw = d.textlength(key, font=kf)
-            d.text((x + 132 - kw / 2, ky + 2), key, font=kf, fill=TEXT)
-            d.text((x + 256, ky + 4), what, font=font(24), fill=MUTED)
-            ky += 66
+            d.text((x + 99 - kw / 2, ky + 3), key, font=kf, fill=TEXT)
+            d.text((x + 192, ky + 4), what, font=font(21), fill=MUTED)
+            ky += 52
     d.text((x + 4, ty + TILE_H + 18), title, font=font(30, "SemiBold"), fill=TEXT)
     d.text((x + 4, ty + TILE_H + 56), sub, font=font(24), fill=MUTED)
 

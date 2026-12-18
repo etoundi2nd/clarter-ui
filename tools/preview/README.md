@@ -1,6 +1,6 @@
 # Preview collage
 
-`collage.py` builds `clarter-ui/preview.png`: the main window on top, eight smaller screens and a
+`collage.py` builds `clarter-ui/preview.png`: the main window on top, nine smaller screens and a
 shortcuts card below. It needs Pillow (`python3 -m venv venv && venv/bin/pip install pillow`).
 
 ```sh
@@ -37,6 +37,7 @@ with `herdr-app shot <shots>/<name>.png`:
 | `s-switcher.png` | `clarter-ui.switcher` |
 | `s-close.png` | `clarter-ui.close-pane` on a working agent (then Cancel) |
 | `s-branches.png` | Branches panel (`layout.select` `panel-body`/`branches`) |
+| `s-notes.png` | Notes panel 420px wide (`layout.select` `panel-body`/`notes`), with sample text in the demo home's `notes.md` |
 
 Before shooting:
 
